@@ -1,0 +1,10 @@
+metric,cpp,python
+rps,883.00,859.36
+mean_ms,56.62,58.18
+p50_ms,54.00,54.00
+p95_ms,68.00,111.00
+p99_ms,71.00,131.00
+failed,0.00,0.00
+non2xx,0.00,0.00
+rss_mb,15.68,172.61
+rps_ratio_cpp_to_py,1.03,

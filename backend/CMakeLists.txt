@@ -44,3 +44,7 @@ enable_testing()
 add_executable(test_analytics tests/test_analytics.cpp)
 target_include_directories(test_analytics PRIVATE include)
 add_test(NAME analytics COMMAND test_analytics)
+
+# Оцінка точності прогнозів на контрольній вибірці
+add_executable(evaluate_forecasts tools/evaluate_forecasts.cpp)
+target_include_directories(evaluate_forecasts PRIVATE include)

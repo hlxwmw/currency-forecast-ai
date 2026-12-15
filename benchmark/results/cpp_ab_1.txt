@@ -1,0 +1,55 @@
+This is ApacheBench, Version 2.3 <$Revision: 1903618 $>
+Copyright 1996 Adam Twiss, Zeus Technology Ltd, http://www.zeustech.net/
+Licensed to The Apache Software Foundation, http://www.apache.org/
+
+Benchmarking 127.0.0.1 (be patient)
+Completed 100 requests
+Completed 200 requests
+Completed 300 requests
+Completed 400 requests
+Completed 500 requests
+Completed 600 requests
+Completed 700 requests
+Completed 800 requests
+Completed 900 requests
+Completed 1000 requests
+Finished 1000 requests
+
+
+Server Software:        Crow/master
+Server Hostname:        127.0.0.1
+Server Port:            8080
+
+Document Path:          /api/v1/analytics?code=USD&days=30&sma=5
+Document Length:        2598 bytes
+
+Concurrency Level:      50
+Time taken for tests:   1.245 seconds
+Complete requests:      1000
+Failed requests:        0
+Total transferred:      2776000 bytes
+HTML transferred:       2598000 bytes
+Requests per second:    803.31 [#/sec] (mean)
+Time per request:       62.243 [ms] (mean)
+Time per request:       1.245 [ms] (mean, across all concurrent requests)
+Transfer rate:          2177.72 [Kbytes/sec] received
+
+Connection Times (ms)
+              min  mean[+/-sd] median   max
+Connect:        0    1   0.9      0       6
+Processing:     3   61   9.7     61      80
+Waiting:        1   31  16.3     30      76
+Total:          3   62   9.8     62      81
+WARNING: The median and mean for the initial connection time are not within a normal deviation
+        These results are probably not that reliable.
+
+Percentage of the requests served within a certain time (ms)
+  50%     62
+  66%     65
+  75%     67
+  80%     69
+  90%     72
+  95%     78
+  98%     80
+  99%     81
+ 100%     81 (longest request)

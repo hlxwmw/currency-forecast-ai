@@ -3,6 +3,7 @@
 #include "crow.h"
 #include "analytics_engine.hpp"
 #include "nbu_sync_service.hpp"
+#include "connection_pool.hpp"
 
 #include <curl/curl.h>
 #include <nlohmann/json.hpp>
@@ -46,6 +47,12 @@ const std::string& connStr() {
     static const std::string s = envOr(
         "FX_DB_CONN", "dbname=fx_analytics user=fx_user password=secret host=127.0.0.1 port=5432");
     return s;
+}
+
+// Пул з'єднань з БД; розмір задається змінною FX_DB_POOL (типово 8).
+ConnectionPool& pool() {
+    static ConnectionPool p(connStr(), static_cast<size_t>(std::stoi(envOr("FX_DB_POOL", "8"))));
+    return p;
 }
 
 crow::response jsonResponse(int status, const json& body) {
@@ -98,7 +105,8 @@ std::string toYmd(const std::string& d) {
 
 void logApi(const std::string& endpoint, int status, double ms) {
     try {
-        pqxx::connection conn(connStr());
+        auto lease = pool().acquire();
+        pqxx::connection& conn = *lease;
         pqxx::work txn(conn);
         txn.exec_params("INSERT INTO api_logs (endpoint, http_status, exec_ms) VALUES ($1, $2, $3)",
                         endpoint, status, std::round(ms * 100.0) / 100.0);
@@ -178,6 +186,7 @@ std::string mimeFor(const std::string& path) {
 int main() {
     curl_global_init(CURL_GLOBAL_DEFAULT);
     crow::SimpleApp app;
+    app.loglevel(crow::LogLevel::Warning);
     const std::string frontendDir = envOr("FX_FRONTEND_DIR", "../frontend");
     const int port = std::stoi(envOr("PORT", "8080"));
 
@@ -185,7 +194,9 @@ int main() {
     CROW_ROUTE(app, "/api/health")([] {
         json body{{"status", "ok"}};
         try {
-            pqxx::connection conn(connStr());
+            auto lease = pool().acquire();
+            pqxx::nontransaction ping(*lease);
+            ping.exec("SELECT 1");
             body["database"] = "ok";
         } catch (...) {
             body["database"] = "unavailable";
@@ -200,7 +211,8 @@ int main() {
             std::string active = activeRaw ? activeRaw : "";
             if (!active.empty() && active != "true" && active != "false")
                 throw BadRequest("Параметр active має бути true або false");
-            pqxx::connection conn(connStr());
+            auto lease = pool().acquire();
+            pqxx::connection& conn = *lease;
             pqxx::read_transaction txn(conn);
             std::string sql =
                 "SELECT c.iso_code, c.num_code, c.name_uk, c.is_active, "
@@ -227,7 +239,8 @@ int main() {
     CROW_ROUTE(app, "/api/v1/rates").methods(crow::HTTPMethod::GET)([](const crow::request& req) {
         return handle("GET /api/v1/rates", [&] {
             int days = intParam(req, "days", 30, 1, 3650);
-            pqxx::connection conn(connStr());
+            auto lease = pool().acquire();
+            pqxx::connection& conn = *lease;
             pqxx::read_transaction txn(conn);
             std::string code = requireCurrency(txn, codeParam(req));
             auto res = txn.exec_params(
@@ -259,7 +272,8 @@ int main() {
             std::string end = toYmd(body["end"].get<std::string>());
             if (start > end) throw BadRequest("Дата start не може бути пізнішою за end");
 
-            pqxx::connection conn(connStr());
+            auto lease = pool().acquire();
+            pqxx::connection& conn = *lease;
             {
                 pqxx::read_transaction check(conn);
                 requireCurrency(check, rawCode);
@@ -287,7 +301,8 @@ int main() {
     CROW_ROUTE(app, "/api/v1/rates/<int>").methods(crow::HTTPMethod::DELETE)([](int rateId) {
         return handle("DELETE /api/v1/rates/{id}", [&] {
             if (rateId <= 0) throw BadRequest("Некоректний ідентифікатор запису");
-            pqxx::connection conn(connStr());
+            auto lease = pool().acquire();
+            pqxx::connection& conn = *lease;
             pqxx::work txn(conn);
             auto r = txn.exec_params("DELETE FROM exchange_rates WHERE rate_id = $1", rateId);
             txn.commit();
@@ -301,7 +316,8 @@ int main() {
         return handle("GET /api/v1/analytics", [&] {
             int days = intParam(req, "days", 30, 2, 3650);
             int smaWin = intParam(req, "sma", 5, 1, 200);
-            pqxx::connection conn(connStr());
+            auto lease = pool().acquire();
+            pqxx::connection& conn = *lease;
             pqxx::read_transaction txn(conn);
             std::string code = requireCurrency(txn, codeParam(req));
             Series s = loadSeries(txn, code, days);
@@ -352,17 +368,24 @@ int main() {
             int history = intParam(req, "history", 90, 10, 3650);
             const char* modelRaw = req.url_params.get("model");
             std::string model = modelRaw ? modelRaw : "holt";
-            if (model != "holt") throw BadRequest("Підтримується лише model=holt");
+            if (model != "holt" && model != "ols")
+                throw BadRequest("Параметр model має бути holt або ols");
+            const std::string modelType = model == "holt" ? "HOLT_LINEAR_TREND" : "OLS_LINEAR";
             const double alpha = 0.45, beta = 0.25;
 
-            pqxx::connection conn(connStr());
+            auto lease = pool().acquire();
+            pqxx::connection& conn = *lease;
             pqxx::work txn(conn);
             std::string code = requireCurrency(txn, codeParam(req));
             Series s = loadSeries(txn, code, history);
             if (s.rates.size() < 3)
                 throw BadRequest("Недостатньо даних для прогнозування (потрібно щонайменше 3 котирування)");
 
-            auto points = AnalyticsEngine::forecastHolt(s.rates, horizon, alpha, beta);
+            auto runModel = [&](const std::vector<double>& series, int h) {
+                return model == "holt" ? AnalyticsEngine::forecastHolt(series, h, alpha, beta)
+                                       : AnalyticsEngine::forecastOLS(series, h);
+            };
+            auto points = runModel(s.rates, horizon);
 
             // Ретроспективна перевірка: відкладаємо останні k точок і порівнюємо прогноз із фактом.
             json backtest = nullptr;
@@ -370,7 +393,7 @@ int main() {
             if (k >= 1 && s.rates.size() - k >= 3) {
                 std::vector<double> train(s.rates.begin(), s.rates.end() - k);
                 std::vector<double> test(s.rates.end() - k, s.rates.end());
-                auto bt = AnalyticsEngine::forecastHolt(train, static_cast<int>(k), alpha, beta);
+                auto bt = runModel(train, static_cast<int>(k));
                 std::vector<double> pred;
                 for (const auto& p : bt) pred.push_back(p.predicted);
                 auto m = AnalyticsEngine::computeErrors(test, pred);
@@ -393,17 +416,19 @@ int main() {
                               {"upper_95", p.upper95}});
                 txn.exec_params(
                     "INSERT INTO forecasts (currency_id, target_date, predicted, lower_ci, upper_ci, model_type) "
-                    "SELECT currency_id, $2::date, $3, $4, $5, 'HOLT_LINEAR_TREND' "
+                    "SELECT currency_id, $2::date, $3, $4, $5, $6 "
                     "FROM currencies WHERE iso_code = $1",
-                    code, target, p.predicted, p.lower95, p.upper95);
+                    code, target, p.predicted, p.lower95, p.upper95, modelType);
             }
             txn.commit();
 
             return jsonResponse(200, json{{"currency", code},
                                           {"base_currency", "UAH"},
-                                          {"model", "HOLT_LINEAR_TREND"},
+                                          {"model", modelType},
                                           {"parameters",
-                                           {{"alpha", alpha}, {"beta", beta}, {"confidence_level", 0.95}}},
+                                           model == "holt"
+                                               ? json{{"alpha", alpha}, {"beta", beta}, {"confidence_level", 0.95}}
+                                               : json{{"confidence_level", 0.95}}},
                                           {"history_points", s.rates.size()},
                                           {"last_date", s.dates.back()},
                                           {"backtest", backtest},

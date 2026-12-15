@@ -9,7 +9,7 @@
 
 - синхронізація курсів з API НБУ (`exchange_site`) зі збереженням у PostgreSQL без дублів (UPSERT);
 - індикатори технічного аналізу: SMA, EMA, RSI, мінімум, максимум, середнє, волатильність;
-- прогноз методом лінійного тренду Холта з наближеним 95-відсотковим інтервалом;
+- прогноз методом лінійного тренду Холта та лінійною регресією (МНК) з 95-відсотковим інтервалом;
 - ретроспективна перевірка прогнозу (MAE, RMSE, MAPE);
 - односторінкова аналітична панель із графіком, таблицею розрахунків та експортом у CSV;
 - журналювання запитів у таблицю `api_logs`.
@@ -28,8 +28,13 @@ backend/
   src/
     main.cpp                 маршрути REST API, валідація, обробка помилок
     nbu_sync_service.cpp     запит до API НБУ, розбір JSON, запис у БД
+  tools/
+    evaluate_forecasts.cpp   оцінка MAE/RMSE/MAPE на контрольній вибірці
   tests/
     test_analytics.cpp       модульні тести математичного ядра
+benchmark/                   навантажувальне порівняння C++ і Python (ApacheBench)
+data/                        курси USD/UAH з API НБУ за 2026 рік
+docs/evaluation.md           методика й результати оцінки точності та навантаження
 frontend/
   index.html, app.js, styles.css
 docker-compose.yml
@@ -44,7 +49,7 @@ docker-compose.yml
 | GET | `/api/v1/rates` | `code=USD&days=30` | історичні курси |
 | POST | `/api/v1/rates/sync` | JSON `{"code","start","end"}` | синхронізація з API НБУ |
 | GET | `/api/v1/analytics` | `code=USD&days=30&sma=5` | статистики та індикатори |
-| GET | `/api/v1/forecast` | `code=USD&horizon=7&model=holt` | прогноз і межі інтервалу |
+| GET | `/api/v1/forecast` | `code=USD&horizon=7&model=holt\|ols` | прогноз і межі інтервалу |
 | DELETE | `/api/v1/rates/{id}` | id у шляху | видалення помилкового запису |
 
 Коди відповідей: `200` — успіх, `400` — некоректні параметри (зокрема невідомий або
@@ -85,6 +90,15 @@ ctest --test-dir build --output-on-failure
 FX_FRONTEND_DIR=frontend ./build/fx_server
 ```
 
+## Оцінка точності та навантаження
+
+Методика, таблиці результатів і команди для відтворення — у [docs/evaluation.md](docs/evaluation.md).
+
+```bash
+./build/evaluate_forecasts data/nbu_usd_2026_business_days.csv --window 60 --test-start 2026-09-01
+benchmark/run_benchmark.sh ./build/fx_server 1000 50 5
+```
+
 Змінні середовища:
 
 | Змінна | Типове значення |
@@ -92,6 +106,7 @@ FX_FRONTEND_DIR=frontend ./build/fx_server
 | `FX_DB_CONN` | `dbname=fx_analytics user=fx_user password=secret host=127.0.0.1 port=5432` |
 | `FX_FRONTEND_DIR` | `../frontend` |
 | `PORT` | `8080` |
+| `FX_DB_POOL` | `8` (розмір пулу з'єднань) |
 
 ## Приклади запитів
 

@@ -89,6 +89,47 @@ public:
         return out;
     }
 
+    // Лінійна регресія за часом (МНК): y_t = a + b*t, t = 1..n.
+    // Прогноз: y_{n+h} = a + b(n+h); межі — ±1.96*s*sqrt(1 + 1/n + (t0 - t_mean)^2 / Sxx).
+    static std::vector<ForecastPoint> forecastOLS(const std::vector<double>& y, int horizon) {
+        if (y.size() < 3) throw std::invalid_argument("Недостатньо даних для прогнозування");
+        if (horizon < 1) throw std::invalid_argument("Горизонт прогнозу має бути додатним");
+        const double n = static_cast<double>(y.size());
+        const double tMean = (n + 1.0) / 2.0;
+        const double yMean = std::accumulate(y.begin(), y.end(), 0.0) / n;
+        double sxy = 0.0, sxx = 0.0;
+        for (size_t i = 0; i < y.size(); ++i) {
+            double t = static_cast<double>(i + 1);
+            sxy += (t - tMean) * (y[i] - yMean);
+            sxx += (t - tMean) * (t - tMean);
+        }
+        const double b = sxy / sxx;
+        const double a = yMean - b * tMean;
+        double sse = 0.0;
+        for (size_t i = 0; i < y.size(); ++i) {
+            double e = y[i] - (a + b * static_cast<double>(i + 1));
+            sse += e * e;
+        }
+        const double s = std::sqrt(sse / (n - 2.0));
+        std::vector<ForecastPoint> out;
+        out.reserve(static_cast<size_t>(horizon));
+        for (int h = 1; h <= horizon; ++h) {
+            double t0 = n + h;
+            double val = a + b * t0;
+            double margin = 1.96 * s * std::sqrt(1.0 + 1.0 / n + (t0 - tMean) * (t0 - tMean) / sxx);
+            out.push_back({h, val, val - margin, val + margin});
+        }
+        return out;
+    }
+
+    // Наївний прогноз (випадкове блукання): y_{n+h} = y_n. Еталон для порівняння.
+    static std::vector<ForecastPoint> forecastNaive(const std::vector<double>& y, int horizon) {
+        if (y.empty()) throw std::invalid_argument("Недостатньо даних для прогнозування");
+        std::vector<ForecastPoint> out;
+        for (int h = 1; h <= horizon; ++h) out.push_back({h, y.back(), y.back(), y.back()});
+        return out;
+    }
+
     // Метрики похибки прогнозу: MAE, RMSE, MAPE (%).
     static ErrorMetrics computeErrors(const std::vector<double>& actual,
                                       const std::vector<double>& predicted) {

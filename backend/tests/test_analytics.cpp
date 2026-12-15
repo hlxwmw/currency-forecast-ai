@@ -60,6 +60,16 @@ int main() {
     }
     CHECK(threw);
 
+    // OLS: лінійний ряд прогнозується точно
+    auto o = AnalyticsEngine::forecastOLS(lin, 2);
+    CHECK(near(o[0].predicted, 16.0));
+    CHECK(near(o[1].predicted, 17.0));
+    auto o2 = AnalyticsEngine::forecastOLS(y, 5);
+    for (const auto& p : o2) CHECK(p.lower95 <= p.predicted && p.predicted <= p.upper95);
+    // ручний розрахунок для {1, 3, 2}: b = 0.5, a = 1.0 -> y4 = 3.0
+    CHECK(near(AnalyticsEngine::forecastOLS({1, 3, 2}, 1)[0].predicted, 3.0));
+    CHECK(near(AnalyticsEngine::forecastNaive(y, 3)[2].predicted, 41.8));
+
     // Метрики
     auto m = AnalyticsEngine::computeErrors({10, 20}, {11, 18});
     CHECK(near(m.mae, 1.5));
