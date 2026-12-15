@@ -1,13 +1,71 @@
-<!doctype html>
-<html lang="en">
-  <head>
-    <meta charset="UTF-8" />
-    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>frontend</title>
-  </head>
-  <body>
-    <div id="root"></div>
-    <script type="module" src="/src/main.tsx"></script>
-  </body>
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>FX-Analytics UA — Аналіз та прогнозування валютного ринку</title>
+  <link rel="stylesheet" href="styles.css">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+</head>
+<body>
+  <header class="navbar">
+    <div class="brand">FX-Analytics UA | Система аналізу валютного ринку</div>
+    <div id="syncStatus" class="status-badge">API НБУ: —</div>
+  </header>
+
+  <main class="dashboard-grid">
+    <section class="kpi-row">
+      <div class="kpi-card"><span>Поточний курс</span><strong id="kpiRate">—</strong></div>
+      <div class="kpi-card"><span>Прогноз (кінець періоду)</span><strong id="kpiForecast">—</strong></div>
+      <div class="kpi-card"><span>Індекс RSI (14)</span><strong id="kpiRsi">—</strong></div>
+      <div class="kpi-card"><span>Волатильність, %</span><strong id="kpiVol">—</strong></div>
+    </section>
+
+    <section class="chart-container">
+      <canvas id="fxChart"></canvas>
+    </section>
+
+    <aside class="controls-panel">
+      <label>Валютна пара:
+        <select id="currencySelect">
+          <option value="USD" selected>USD / UAH</option>
+          <option value="EUR">EUR / UAH</option>
+          <option value="PLN">PLN / UAH</option>
+        </select>
+      </label>
+      <label>Глибина вибірки:
+        <select id="periodSelect">
+          <option value="14">14 днів</option>
+          <option value="30" selected>30 днів</option>
+          <option value="90">90 днів</option>
+        </select>
+      </label>
+      <label>Горизонт прогнозу:
+        <select id="horizonSelect">
+          <option value="3">3 доби</option>
+          <option value="7" selected>7 діб</option>
+          <option value="14">14 діб</option>
+        </select>
+      </label>
+      <button id="refreshBtn" onclick="updateDashboard()">Оновити прогноз</button>
+      <button id="syncBtn" class="secondary" onclick="syncRates()">Синхронізувати з НБУ</button>
+      <p id="errorBox" class="error" hidden></p>
+    </aside>
+
+    <section class="table-container">
+      <div class="table-head">
+        <h2>Деталізація розрахунків</h2>
+        <button class="secondary" onclick="exportCsv()">Експорт у CSV</button>
+      </div>
+      <table id="metricsTable">
+        <thead>
+          <tr><th>Дата</th><th>Тип</th><th>Курс / прогноз</th><th>SMA</th><th>EMA</th><th>Нижня межа</th><th>Верхня межа</th></tr>
+        </thead>
+        <tbody></tbody>
+      </table>
+    </section>
+  </main>
+
+  <script src="app.js"></script>
+</body>
 </html>

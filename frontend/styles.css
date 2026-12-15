@@ -1,0 +1,66 @@
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  background: #f5f7fa;
+  color: #1f2328;
+}
+.navbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 14px 24px;
+  background: #0d2b4e;
+  color: #fff;
+}
+.brand { font-weight: 600; font-size: 18px; }
+.status-badge {
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.15);
+  font-size: 14px;
+}
+.dashboard-grid {
+  display: grid;
+  grid-template-columns: 1fr 280px;
+  gap: 16px;
+  padding: 20px 24px;
+}
+.kpi-row {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 16px;
+}
+.kpi-card, .chart-container, .controls-panel, .table-container {
+  background: #fff;
+  border: 1px solid #d0d7de;
+  border-radius: 10px;
+  padding: 16px;
+}
+.kpi-card span { display: block; font-size: 13px; color: #57606a; }
+.kpi-card strong { display: block; margin-top: 6px; font-size: 24px; }
+.chart-container { height: 420px; }
+.controls-panel { display: flex; flex-direction: column; gap: 14px; }
+.controls-panel label { display: flex; flex-direction: column; gap: 6px; font-size: 14px; }
+select, button {
+  font: inherit;
+  padding: 8px 10px;
+  border-radius: 6px;
+  border: 1px solid #d0d7de;
+}
+button { background: #1f6feb; color: #fff; border-color: #1f6feb; cursor: pointer; }
+button.secondary { background: #fff; color: #1f6feb; }
+button:disabled { opacity: 0.6; cursor: wait; }
+.error { color: #cf222e; font-size: 14px; margin: 0; }
+.table-container { grid-column: 1 / -1; overflow-x: auto; }
+.table-head { display: flex; justify-content: space-between; align-items: center; }
+.table-head h2 { font-size: 16px; margin: 0 0 10px; }
+table { width: 100%; border-collapse: collapse; font-size: 14px; }
+th, td { padding: 6px 10px; border-bottom: 1px solid #eaeef2; text-align: right; }
+th:first-child, td:first-child, th:nth-child(2), td:nth-child(2) { text-align: left; }
+.forecast-row { background: #f0fff4; }
+@media (max-width: 860px) {
+  .dashboard-grid { grid-template-columns: 1fr; }
+  .kpi-row { grid-template-columns: repeat(2, 1fr); }
+}
