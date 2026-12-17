@@ -116,5 +116,5 @@ curl "http://localhost:8080/api/v1/forecast?code=USD&horizon=7&model=holt"
 curl "http://localhost:8080/api/v1/rates?code=XYZ&days=10"      # 400 Bad Request
 ```
 
-Показники прогнозу описують минулу динаміку курсу і не є фінансовою рекомендацією.
+
 
